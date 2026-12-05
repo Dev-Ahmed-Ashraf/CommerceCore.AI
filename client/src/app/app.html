@@ -1,0 +1,212 @@
+<div class="min-h-screen cc-canvas flex flex-col">
+  <!-- Top Enterprise Navigation Bar -->
+  <header class="min-h-14 cc-topbar sticky top-0 z-30 px-4 lg:px-6 py-2 flex items-center justify-between gap-4 flex-wrap">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-md cc-btn-primary flex items-center justify-center font-mono font-semibold text-xs tracking-tight select-none">
+        CC
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="font-semibold tracking-tight cc-text-primary text-sm" dir="ltr">CommerceCore.AI</span>
+        <span class="cc-text-muted hidden sm:inline">/</span>
+        <span class="text-xs cc-text-secondary hidden sm:inline">{{ 'app.subtitle' | t }}</span>
+      </div>
+    </div>
+
+    <!-- Tenant, Role, Language & Theme Controls -->
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+      <!-- Tenant Switcher -->
+      <div class="flex items-center gap-2 cc-elevated rounded-md px-2.5 py-1">
+        <span class="text-[11px] uppercase tracking-wider cc-text-muted font-medium">{{ 'topbar.tenant' | t }}</span>
+        <select
+          class="bg-transparent text-xs font-medium cc-text-primary focus:outline-none cursor-pointer pe-1"
+          [ngModel]="session.activeTenantId()"
+          (ngModelChange)="onTenantChange($event)">
+          @for (t of session.tenants(); track t.id) {
+            <option [value]="t.id">
+              {{ t.name }} — {{ formatModeLabel(t.businessMode) }}
+            </option>
+          }
+        </select>
+        @if (session.activeTenant(); as tenant) {
+          <span class="hidden xl:inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded cc-subsurface cc-text-secondary">
+            <span class="cc-num font-medium" dir="ltr">{{ tenant.currency }}</span>
+            <span>·</span>
+            <span>{{ 'topbar.returnsDays' | t:{ days: tenant.defaultReturnPolicyDays } }}</span>
+          </span>
+        }
+      </div>
+
+      <!-- Demo Role Switcher -->
+      <div class="flex items-center gap-0.5 cc-segmented">
+        <span class="text-[11px] uppercase tracking-wider cc-text-muted font-medium px-2 hidden md:inline">{{ 'topbar.role' | t }}</span>
+        @for (role of roles; track role) {
+          <button
+            type="button"
+            (click)="onRoleChange(role)"
+            class="px-2.5 py-1 text-xs font-medium cursor-pointer cc-segmented-btn"
+            [class.cc-segmented-btn-active]="session.activeRole() === role">
+            {{ ('role.' + role) | t }}
+          </button>
+        }
+      </div>
+
+      <!-- Language Switcher (AR / EN) -->
+      <button
+        type="button"
+        (click)="i18n.toggleLang()"
+        class="h-8 px-2.5 rounded-md cc-btn-secondary text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+        [attr.aria-label]="i18n.lang() === 'en' ? 'Switch language to Arabic' : 'Switch language to English'">
+        <svg class="w-3.5 h-3.5 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3M3.6 9h16.8M3.6 15h16.8" />
+        </svg>
+        <span>{{ i18n.lang() === 'en' ? ('topbar.switchToArabic' | t) : ('topbar.switchToEnglish' | t) }}</span>
+      </button>
+
+      <!-- Theme Switcher (Dark / Light) -->
+      <button
+        type="button"
+        (click)="themeService.toggleTheme()"
+        class="w-8 h-8 rounded-md cc-btn-secondary flex items-center justify-center cursor-pointer"
+        [attr.title]="themeService.theme() === 'dark' ? ('topbar.themeLight' | t) : ('topbar.themeDark' | t)"
+        [attr.aria-label]="themeService.theme() === 'dark' ? ('topbar.themeLight' | t) : ('topbar.themeDark' | t)">
+        @if (themeService.theme() === 'dark') {
+          <!-- Minimal Sun Icon -->
+          <svg class="w-4 h-4 cc-text-secondary" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1.5m0 15V21m9-9h-1.5M4.5 12H3m15.364 6.364l-1.06-1.06M6.697 6.697l-1.06-1.06m12.727 0l-1.06 1.06M6.697 17.303l-1.06 1.06M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+        } @else {
+          <!-- Minimal Moon Icon -->
+          <svg class="w-4 h-4 cc-text-secondary" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        }
+      </button>
+
+      <!-- Active JWT Session Indicator -->
+      <div class="hidden 2xl:flex items-center gap-2 text-xs cc-text-secondary border-s cc-divider ps-3">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span class="cc-text-primary font-medium">{{ session.currentUserName() }}</span>
+        <span class="cc-text-muted cc-num text-[11px]" dir="ltr">{{ session.currentUserEmail() }}</span>
+      </div>
+    </div>
+  </header>
+
+  @if (session.apiError(); as err) {
+    <div class="cc-badge-danger border-x-0 border-t-0 px-6 py-2.5 text-xs flex items-center justify-between gap-4">
+      <span>{{ err }}</span>
+      <button
+        type="button"
+        (click)="session.initialize()"
+        class="px-3 py-1 rounded-md cc-btn-secondary text-xs cursor-pointer shrink-0">
+        {{ 'topbar.retryConnection' | t }}
+      </button>
+    </div>
+  }
+
+  <div class="flex-1 flex min-h-0">
+    <!-- Enterprise Logical Start Sidebar -->
+    <aside class="w-60 shrink-0 cc-sidebar hidden md:flex flex-col justify-between p-3">
+      <nav class="space-y-0.5">
+        <p class="px-3 pt-1 pb-2 text-[11px] font-medium uppercase tracking-wider cc-text-muted">
+          {{ 'nav.workspace' | t }}
+        </p>
+
+        <a
+          routerLink="/explorer"
+          routerLinkActive="nav-link-active"
+          class="nav-link flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h18M3 12h18M3 17h18" />
+            </svg>
+            <span>{{ 'nav.explorer' | t }}</span>
+          </span>
+        </a>
+
+        <a
+          routerLink="/intake"
+          routerLinkActive="nav-link-active"
+          class="nav-link flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>{{ 'nav.smartIntake' | t }}</span>
+          </span>
+          <span class="cc-num text-[10px] cc-text-muted" dir="ltr">P1</span>
+        </a>
+
+        <a
+          routerLink="/knowledge"
+          routerLinkActive="nav-link-active"
+          class="nav-link flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+            <span>{{ 'nav.copilot' | t }}</span>
+          </span>
+          <span class="cc-num text-[10px] cc-text-muted" dir="ltr">P2</span>
+        </a>
+
+        <a
+          routerLink="/approvals"
+          routerLinkActive="nav-link-active"
+          class="nav-link flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{{ 'nav.approvals' | t }}</span>
+          </span>
+          <span class="cc-num text-[10px] cc-text-muted" dir="ltr">P3</span>
+        </a>
+
+        <a
+          routerLink="/ai-ops"
+          routerLinkActive="nav-link-active"
+          class="nav-link flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 cc-text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 3v18m-4-6v6m8-10v10m4-14v14" />
+            </svg>
+            <span>{{ 'nav.aiOps' | t }}</span>
+          </span>
+          <span class="cc-num text-[10px] cc-text-muted" dir="ltr">P4</span>
+        </a>
+      </nav>
+
+      <!-- Active Context Footer Card -->
+      <div class="cc-subsurface p-3 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="cc-text-muted">{{ 'sidebar.tenantId' | t }}</span>
+          <span class="cc-num text-[11px] cc-text-secondary" dir="ltr">{{ session.activeTenantId().slice(0, 8) }}…</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="cc-text-muted">{{ 'sidebar.rbacRole' | t }}</span>
+          <span class="px-1.5 py-0.5 rounded cc-badge-neutral text-[11px] font-medium">{{ ('role.' + session.activeRole()) | t }}</span>
+        </div>
+        <div class="pt-2 border-t cc-divider flex items-center justify-between text-[11px]">
+          <span class="cc-text-muted">{{ 'sidebar.engineMode' | t }}</span>
+          <span class="cc-text-primary font-medium">{{ 'sidebar.sidecarActive' | t }}</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Routed Page Content -->
+    <main class="flex-1 min-w-0 p-5 lg:p-8 overflow-y-auto">
+      <div class="max-w-[1440px] mx-auto">
+        <!-- Mobile Nav Strip -->
+        <div class="flex md:hidden gap-1.5 overflow-x-auto pb-4 mb-5 border-b cc-divider">
+          <a routerLink="/explorer" routerLinkActive="mobile-nav-active" class="px-3 py-1.5 rounded-md cc-btn-secondary text-xs whitespace-nowrap">{{ 'nav.explorer' | t }}</a>
+          <a routerLink="/intake" routerLinkActive="mobile-nav-active" class="px-3 py-1.5 rounded-md cc-btn-secondary text-xs whitespace-nowrap">{{ 'nav.smartIntake' | t }}</a>
+          <a routerLink="/knowledge" routerLinkActive="mobile-nav-active" class="px-3 py-1.5 rounded-md cc-btn-secondary text-xs whitespace-nowrap">{{ 'nav.copilot' | t }}</a>
+          <a routerLink="/approvals" routerLinkActive="mobile-nav-active" class="px-3 py-1.5 rounded-md cc-btn-secondary text-xs whitespace-nowrap">{{ 'nav.approvals' | t }}</a>
+          <a routerLink="/ai-ops" routerLinkActive="mobile-nav-active" class="px-3 py-1.5 rounded-md cc-btn-secondary text-xs whitespace-nowrap">{{ 'nav.aiOps' | t }}</a>
+        </div>
+
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+</div>

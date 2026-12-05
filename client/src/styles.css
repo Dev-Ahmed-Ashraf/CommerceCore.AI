@@ -1,0 +1,413 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   SEMANTIC ENTERPRISE COLOR TOKENS (Light & Dark Modes)
+   ========================================================================== */
+:root,
+[data-theme="light"] {
+  --cc-canvas: #F8F9FA;
+  --cc-surface: #FFFFFF;
+  --cc-surface-subtle: #F4F5F7;
+  --cc-elevated: #F4F4F5;
+  --cc-elevated-hover: #E4E4E7;
+  --cc-row-hover: rgba(24, 24, 27, 0.035);
+  --cc-border: #E4E4E7;
+  --cc-border-subtle: #ECECEE;
+  --cc-border-strong: #D4D4D8;
+
+  --cc-text-primary: #09090B;
+  --cc-text-secondary: #52525B;
+  --cc-text-muted: #71717A;
+
+  --cc-btn-primary-bg: #18181B;
+  --cc-btn-primary-hover: #27272A;
+  --cc-btn-primary-text: #FFFFFF;
+
+  --cc-nav-hover-bg: #F4F4F5;
+  --cc-nav-active-bg: #EDEDEF;
+  --cc-nav-active-text: #09090B;
+  --cc-nav-indicator: #18181B;
+
+  --cc-chat-user-bg: #F4F4F5;
+  --cc-chat-user-border: #E4E4E7;
+  --cc-chat-assistant-bg: #FAFAFB;
+  --cc-chat-assistant-rule: #71717A;
+
+  --cc-success-text: #047857;
+  --cc-success-bg: rgba(16, 185, 129, 0.10);
+  --cc-success-border: rgba(5, 150, 105, 0.24);
+
+  --cc-warning-text: #B45309;
+  --cc-warning-bg: rgba(245, 158, 11, 0.11);
+  --cc-warning-border: rgba(217, 119, 6, 0.25);
+
+  --cc-danger-text: #BE123C;
+  --cc-danger-bg: rgba(244, 63, 94, 0.09);
+  --cc-danger-border: rgba(225, 29, 72, 0.24);
+
+  --cc-scrollbar-track: #F4F4F5;
+  --cc-scrollbar-thumb: #D4D4D8;
+  --cc-scrollbar-hover: #A1A1AA;
+}
+
+[data-theme="dark"] {
+  --cc-canvas: #0A0A0B;
+  --cc-surface: #111113;
+  --cc-surface-subtle: #0D0D0F;
+  --cc-elevated: #18181B;
+  --cc-elevated-hover: #27272A;
+  --cc-row-hover: rgba(39, 39, 42, 0.42);
+  --cc-border: #222226;
+  --cc-border-subtle: rgba(39, 39, 42, 0.65);
+  --cc-border-strong: #3F3F46;
+
+  --cc-text-primary: #F4F4F5;
+  --cc-text-secondary: #A1A1AA;
+  --cc-text-muted: #71717A;
+
+  --cc-btn-primary-bg: #F4F4F5;
+  --cc-btn-primary-hover: #FFFFFF;
+  --cc-btn-primary-text: #09090B;
+
+  --cc-nav-hover-bg: rgba(24, 24, 27, 0.8);
+  --cc-nav-active-bg: rgba(39, 39, 42, 0.85);
+  --cc-nav-active-text: #FFFFFF;
+  --cc-nav-indicator: #F4F4F5;
+
+  --cc-chat-user-bg: #1F1F23;
+  --cc-chat-user-border: #2E2E34;
+  --cc-chat-assistant-bg: #0D0D0F;
+  --cc-chat-assistant-rule: #71717A;
+
+  --cc-success-text: #34D399;
+  --cc-success-bg: rgba(16, 185, 129, 0.10);
+  --cc-success-border: rgba(16, 185, 129, 0.22);
+
+  --cc-warning-text: #FBBF24;
+  --cc-warning-bg: rgba(245, 158, 11, 0.10);
+  --cc-warning-border: rgba(245, 158, 11, 0.22);
+
+  --cc-danger-text: #FB7185;
+  --cc-danger-bg: rgba(244, 63, 94, 0.10);
+  --cc-danger-border: rgba(244, 63, 94, 0.22);
+
+  --cc-scrollbar-track: #0A0A0B;
+  --cc-scrollbar-thumb: #27272A;
+  --cc-scrollbar-hover: #3F3F46;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--cc-canvas);
+    color: var(--cc-text-primary);
+    font-family: 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  html[dir="rtl"],
+  html[dir="rtl"] body {
+    font-family: 'IBM Plex Sans Arabic', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  ::selection {
+    background-color: rgba(113, 113, 122, 0.25);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+/* ==========================================================================
+   SEMANTIC COMPONENT PRIMITIVES (RTL-Safe & Theme-Aware)
+   ========================================================================== */
+.cc-canvas {
+  background-color: var(--cc-canvas);
+  color: var(--cc-text-primary);
+}
+
+.cc-topbar {
+  background-color: var(--cc-surface);
+  border-bottom: 1px solid var(--cc-border);
+}
+
+.cc-sidebar {
+  background-color: var(--cc-surface);
+  border-inline-end: 1px solid var(--cc-border);
+}
+
+.cc-card {
+  background-color: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.5rem;
+}
+
+.cc-subsurface {
+  background-color: var(--cc-surface-subtle);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.375rem;
+}
+
+.cc-elevated {
+  background-color: var(--cc-elevated);
+  border: 1px solid var(--cc-border);
+}
+
+.cc-divider {
+  border-color: var(--cc-border);
+}
+
+.cc-text-primary {
+  color: var(--cc-text-primary);
+}
+
+.cc-text-secondary {
+  color: var(--cc-text-secondary);
+}
+
+.cc-text-muted {
+  color: var(--cc-text-muted);
+}
+
+.cc-text-success {
+  color: var(--cc-success-text);
+}
+
+.cc-text-warning {
+  color: var(--cc-warning-text);
+}
+
+.cc-text-danger {
+  color: var(--cc-danger-text);
+}
+
+/* Inputs & Selects */
+.cc-input {
+  background-color: var(--cc-elevated);
+  border: 1px solid var(--cc-border);
+  color: var(--cc-text-primary);
+  border-radius: 0.375rem;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.cc-input::placeholder {
+  color: var(--cc-text-muted);
+}
+
+.cc-input:focus {
+  outline: none;
+  border-color: var(--cc-border-strong);
+}
+
+.cc-input option {
+  background-color: var(--cc-surface);
+  color: var(--cc-text-primary);
+}
+
+.cc-dropzone {
+  background-color: var(--cc-surface-subtle);
+  border: 1px dashed var(--cc-border-strong);
+  border-radius: 0.5rem;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.cc-dropzone:hover {
+  background-color: var(--cc-elevated);
+  border-color: var(--cc-text-muted);
+}
+
+/* Buttons */
+.cc-btn-primary {
+  background-color: var(--cc-btn-primary-bg);
+  color: var(--cc-btn-primary-text);
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.cc-btn-primary:hover:not(:disabled) {
+  background-color: var(--cc-btn-primary-hover);
+}
+
+.cc-btn-primary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cc-btn-secondary {
+  background-color: var(--cc-elevated);
+  color: var(--cc-text-primary);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.375rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.cc-btn-secondary:hover:not(:disabled) {
+  background-color: var(--cc-elevated-hover);
+  border-color: var(--cc-border-strong);
+}
+
+.cc-btn-secondary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cc-btn-danger-outline {
+  background-color: var(--cc-elevated);
+  color: var(--cc-danger-text);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.375rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.cc-btn-danger-outline:hover:not(:disabled) {
+  background-color: var(--cc-danger-bg);
+  border-color: var(--cc-danger-border);
+}
+
+.cc-btn-danger-outline:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Segmented Tabs & Role Switcher */
+.cc-segmented {
+  background-color: var(--cc-elevated);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.5rem;
+  padding: 0.2rem;
+}
+
+.cc-segmented-btn {
+  color: var(--cc-text-secondary);
+  border-radius: 0.35rem;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cc-segmented-btn:hover {
+  color: var(--cc-text-primary);
+}
+
+.cc-segmented-btn-active {
+  background-color: var(--cc-btn-primary-bg);
+  color: var(--cc-btn-primary-text);
+}
+
+.cc-segmented-btn-active:hover {
+  color: var(--cc-btn-primary-text);
+}
+
+/* Badges & Banners */
+.cc-badge-neutral {
+  background-color: var(--cc-elevated);
+  color: var(--cc-text-secondary);
+  border: 1px solid var(--cc-border);
+}
+
+.cc-badge-success {
+  background-color: var(--cc-success-bg);
+  color: var(--cc-success-text);
+  border: 1px solid var(--cc-success-border);
+}
+
+.cc-badge-warning {
+  background-color: var(--cc-warning-bg);
+  color: var(--cc-warning-text);
+  border: 1px solid var(--cc-warning-border);
+}
+
+.cc-badge-danger {
+  background-color: var(--cc-danger-bg);
+  color: var(--cc-danger-text);
+  border: 1px solid var(--cc-danger-border);
+}
+
+/* Data Tables */
+.cc-table-head {
+  border-bottom: 1px solid var(--cc-border);
+  color: var(--cc-text-muted);
+}
+
+.cc-table-body > tr + tr {
+  border-top: 1px solid var(--cc-border-subtle);
+}
+
+.cc-table-row {
+  transition: background-color 100ms ease;
+}
+
+.cc-table-row:hover {
+  background-color: var(--cc-row-hover);
+}
+
+/* Sidebar Navigation (Logical Start Indicator for LTR & RTL) */
+.nav-link {
+  position: relative;
+  color: var(--cc-text-secondary);
+  border-inline-start: 2px solid transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.nav-link:hover {
+  background-color: var(--cc-nav-hover-bg);
+  color: var(--cc-text-primary);
+}
+
+.nav-link.nav-link-active {
+  background-color: var(--cc-nav-active-bg);
+  color: var(--cc-nav-active-text);
+  border-inline-start-color: var(--cc-nav-indicator);
+}
+
+.mobile-nav-active {
+  background-color: var(--cc-btn-primary-bg) !important;
+  color: var(--cc-btn-primary-text) !important;
+  border-color: var(--cc-btn-primary-bg) !important;
+}
+
+/* Copilot Chat Surfaces (RTL-Safe Memo Rule) */
+.cc-chat-user {
+  background-color: var(--cc-chat-user-bg);
+  border: 1px solid var(--cc-chat-user-border);
+  color: var(--cc-text-primary);
+}
+
+.cc-chat-assistant {
+  background-color: var(--cc-chat-assistant-bg);
+  border: 1px solid var(--cc-border);
+  border-inline-start: 2px solid var(--cc-chat-assistant-rule);
+  color: var(--cc-text-primary);
+}
+
+/* Monospace / Numeric LTR Isolation inside RTL */
+.cc-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Calm Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--cc-scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cc-scrollbar-thumb);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cc-scrollbar-hover);
+}
