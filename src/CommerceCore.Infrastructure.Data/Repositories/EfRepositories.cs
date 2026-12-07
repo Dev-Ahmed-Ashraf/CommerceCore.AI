@@ -190,6 +190,15 @@ public sealed class AiAuditLogRepository(CommerceDbContext db) : IAiAuditLogRepo
             .Take(take)
             .ToListAsync(ct);
 
+    public async Task<decimal> GetTodaySpendUsdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var utcTodayStart = DateTime.UtcNow.Date;
+        return await db.AiAuditLogs
+            .AsNoTracking()
+            .Where(l => l.TenantId == tenantId && l.CreatedAt >= utcTodayStart)
+            .SumAsync(l => (decimal?)l.EstimatedCostUsd, ct) ?? 0m;
+    }
+
     public async Task AddAsync(AiAuditLog auditLog, CancellationToken ct = default)
         => await db.AiAuditLogs.AddAsync(auditLog, ct);
 }

@@ -31,12 +31,16 @@ namespace CommerceCore.Infrastructure.AI.Middleware
             var response = await base.GetResponseAsync(messages, options, cancellationToken);
             sw.Stop();
 
+            var isCacheHit = response.AdditionalProperties?.TryGetValue("IsCacheHit", out var hitObj) == true
+                && hitObj is true;
+
             await SaveAuditLogAsync(
                 options: options,
                 modelName: response.ModelId ?? options?.ModelId ?? "unknown",
-                inputTokens: (int)(response.Usage?.InputTokenCount ?? 0),
-                outputTokens: (int)(response.Usage?.OutputTokenCount ?? 0),
-                latencyMs: (int)sw.ElapsedMilliseconds);
+                inputTokens: isCacheHit ? 0 : (int)(response.Usage?.InputTokenCount ?? 0),
+                outputTokens: isCacheHit ? 0 : (int)(response.Usage?.OutputTokenCount ?? 0),
+                latencyMs: (int)sw.ElapsedMilliseconds,
+                isCacheHit: isCacheHit);
 
             return response;
         }
@@ -51,6 +55,7 @@ namespace CommerceCore.Infrastructure.AI.Middleware
             string? modelId = options?.ModelId;
             int inputTokens = 0;
             int outputTokens = 0;
+            bool isCacheHit = false;
 
             try
             {
@@ -58,6 +63,12 @@ namespace CommerceCore.Infrastructure.AI.Middleware
                 {
                     if (!string.IsNullOrEmpty(update.ModelId))
                         modelId = update.ModelId;
+
+                    if (update.AdditionalProperties?.TryGetValue("IsCacheHit", out var hitObj) == true
+                        && hitObj is true)
+                    {
+                        isCacheHit = true;
+                    }
 
                     // التوكنز في الـ Streaming بتيجي جوه UsageContent في آخر Chunk
                     var usage = update.Contents.OfType<UsageContent>().FirstOrDefault()?.Details;
@@ -77,9 +88,10 @@ namespace CommerceCore.Infrastructure.AI.Middleware
                 await SaveAuditLogAsync(
                     options: options,
                     modelName: modelId ?? "unknown",
-                    inputTokens: inputTokens,
-                    outputTokens: outputTokens,
-                    latencyMs: (int)sw.ElapsedMilliseconds);
+                    inputTokens: isCacheHit ? 0 : inputTokens,
+                    outputTokens: isCacheHit ? 0 : outputTokens,
+                    latencyMs: (int)sw.ElapsedMilliseconds,
+                    isCacheHit: isCacheHit);
             }
         }
 
@@ -88,7 +100,8 @@ namespace CommerceCore.Infrastructure.AI.Middleware
             string modelName,
             int inputTokens,
             int outputTokens,
-            int latencyMs)
+            int latencyMs,
+            bool isCacheHit)
         {
             try
             {
@@ -100,17 +113,21 @@ namespace CommerceCore.Infrastructure.AI.Middleware
                 var auditRepo = scope.ServiceProvider.GetRequiredService<IAiAuditLogRepository>();
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+                var effectiveInputTokens = isCacheHit ? 0 : inputTokens;
+                var effectiveOutputTokens = isCacheHit ? 0 : outputTokens;
+                var estimatedCost = isCacheHit ? 0m : EstimateCostUsd(modelName, effectiveInputTokens, effectiveOutputTokens);
+
                 var log = new AiAuditLog
                 {
                     TenantId = tenantId,
                     UserId = userId,
                     FeatureName = featureName,
                     ModelName = modelName,
-                    InputTokens = inputTokens,
-                    OutputTokens = outputTokens,
-                    EstimatedCostUsd = EstimateCostUsd(modelName, inputTokens, outputTokens),
+                    InputTokens = effectiveInputTokens,
+                    OutputTokens = effectiveOutputTokens,
+                    EstimatedCostUsd = estimatedCost,
                     LatencyMs = latencyMs,
-                    IsCacheHit = false,
+                    IsCacheHit = isCacheHit,
                     CreatedAt = DateTime.UtcNow
                 };
 

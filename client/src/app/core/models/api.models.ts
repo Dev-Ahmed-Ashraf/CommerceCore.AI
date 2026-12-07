@@ -235,5 +235,8 @@ export interface AiOpsDashboardDto {
   estimatedTotalCostUsd: number;
   cacheHitRatePercent: number;
   averageLatencyMs: number;
+  todaySpendUsd: number;
+  dailyBudgetLimitUsd: number;
+  budgetUsedPercent: number;
   auditLogs: AiAuditLogDto[];
 }

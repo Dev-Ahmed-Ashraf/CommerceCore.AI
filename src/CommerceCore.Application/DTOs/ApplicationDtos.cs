@@ -309,6 +309,9 @@ public record AiOpsDashboardDto(
     decimal EstimatedTotalCostUsd,
     double CacheHitRatePercent,
     double AverageLatencyMs,
+    decimal TodaySpendUsd,
+    decimal DailyBudgetLimitUsd,
+    double BudgetUsedPercent,
     IReadOnlyList<AiAuditLogDto> AuditLogs);
 
 // Phase 2 Diagnostics: Qdrant + Embeddings Verification DTO

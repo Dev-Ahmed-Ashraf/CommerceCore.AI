@@ -200,5 +200,11 @@ export const AR_TRANSLATIONS: Record<TranslationKey, string> = {
   'aiOps.col.latency': 'زمن الاستجابة',
   'aiOps.col.cache': 'الذاكرة المؤقتة',
   'aiOps.hit': 'إصابة',
-  'aiOps.miss': 'تجاوز'
+  'aiOps.miss': 'تجاوز',
+  'aiOps.budget.title': 'الميزانية اليومية للذكاء الاصطناعي',
+  'aiOps.budget.subtitle': 'حد الإنفاق اليومي لكل منشأة بتوقيت UTC (إصابات الذاكرة المؤقتة مجانية دائماً)',
+  'aiOps.budget.usedOf': 'مستخدم من أصل',
+  'aiOps.budget.statusHealthy': 'طبيعي',
+  'aiOps.budget.statusWarning': 'قريب من الحد',
+  'aiOps.budget.statusExhausted': 'تم بلوغ الحد'
 };

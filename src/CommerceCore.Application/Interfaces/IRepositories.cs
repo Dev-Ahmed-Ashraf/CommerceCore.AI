@@ -55,6 +55,7 @@ public interface IPendingAgentActionRepository
 public interface IAiAuditLogRepository
 {
     Task<IReadOnlyList<AiAuditLog>> GetByTenantAsync(Guid tenantId, int take = 100, CancellationToken ct = default);
+    Task<decimal> GetTodaySpendUsdAsync(Guid tenantId, CancellationToken ct = default);
     Task AddAsync(AiAuditLog auditLog, CancellationToken ct = default);
 }
 

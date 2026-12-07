@@ -198,7 +198,13 @@ export const EN_TRANSLATIONS = {
   'aiOps.col.latency': 'Latency',
   'aiOps.col.cache': 'Cache',
   'aiOps.hit': 'HIT',
-  'aiOps.miss': 'MISS'
+  'aiOps.miss': 'MISS',
+  'aiOps.budget.title': 'Daily AI Budget',
+  'aiOps.budget.subtitle': 'Per-tenant UTC daily spend guardrail (cache hits remain free)',
+  'aiOps.budget.usedOf': 'used of',
+  'aiOps.budget.statusHealthy': 'Healthy',
+  'aiOps.budget.statusWarning': 'Near Limit',
+  'aiOps.budget.statusExhausted': 'Limit Reached'
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

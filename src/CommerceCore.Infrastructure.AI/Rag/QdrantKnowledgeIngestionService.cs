@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using CommerceCore.Application.Common.Behaviors;
+using CommerceCore.Application.Common.Interfaces;
 using CommerceCore.Application.DTOs;
 using CommerceCore.Application.Interfaces.AI;
 using CommerceCore.Infrastructure.AI.VectorStore;
@@ -22,6 +23,7 @@ public sealed class QdrantKnowledgeIngestionService(
     QdrantClient qdrantClient,
     QdrantCollectionInitializer collectionInitializer,
     IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator,
+    ITenantAiCacheInvalidator cacheInvalidator,
     ILogger<QdrantKnowledgeIngestionService> logger) : IKnowledgeIngestionService
 {
     private const int MaxChunkChars = 800;
@@ -121,6 +123,9 @@ public sealed class QdrantKnowledgeIngestionService(
             wait: true,
             cancellationToken: ct);
 
+        // Invalidate cached RAG answers for this tenant so newly ingested SOPs take effect immediately
+        cacheInvalidator.InvalidateTenantCache(request.TenantId);
+
         logger.LogInformation(
             "Successfully indexed {ChunkCount} vector chunks into Qdrant collection '{Collection}' for Document '{DocumentId}'.",
             points.Count,
@@ -150,6 +155,9 @@ public sealed class QdrantKnowledgeIngestionService(
             filter: filter,
             wait: true,
             cancellationToken: ct);
+
+        // Invalidate cached RAG answers for this tenant so deleted documents are no longer served from cache
+        cacheInvalidator.InvalidateTenantCache(tenantId);
     }
 
     private static async Task<string> ExtractTextAsync(

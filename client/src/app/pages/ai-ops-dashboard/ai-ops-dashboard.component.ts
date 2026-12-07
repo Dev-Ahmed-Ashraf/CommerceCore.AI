@@ -62,6 +62,58 @@ import { AiOpsDashboardDto } from '../../core/models/api.models';
           </div>
         </div>
 
+        <!-- Daily AI Budget Guardrail Progress Card -->
+        <div class="cc-card p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-medium cc-text-primary">{{ 'aiOps.budget.title' | t }}</h2>
+              <p class="text-xs cc-text-secondary mt-0.5">{{ 'aiOps.budget.subtitle' | t }}</p>
+            </div>
+            <div class="flex items-center gap-2.5 self-start sm:self-center">
+              <span class="text-sm font-semibold cc-num cc-text-primary" dir="ltr">
+                \${{ d.todaySpendUsd | number:'1.4-4' }}
+                <span class="text-xs font-normal cc-text-muted">
+                  / \${{ d.dailyBudgetLimitUsd | number:'1.2-2' }}
+                </span>
+              </span>
+              <span
+                class="px-2 py-0.5 rounded text-[11px] font-medium"
+                [class]="d.budgetUsedPercent >= 100
+                  ? 'cc-badge-danger'
+                  : d.budgetUsedPercent >= 80
+                    ? 'cc-badge-warning'
+                    : 'cc-badge-success'">
+                {{ (d.budgetUsedPercent >= 100
+                  ? 'aiOps.budget.statusExhausted'
+                  : d.budgetUsedPercent >= 80
+                    ? 'aiOps.budget.statusWarning'
+                    : 'aiOps.budget.statusHealthy') | t }}
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full h-2 rounded-full cc-subsurface overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-300"
+              [class]="d.budgetUsedPercent >= 100
+                ? 'bg-rose-600'
+                : d.budgetUsedPercent >= 80
+                  ? 'bg-amber-600'
+                  : 'bg-emerald-600'"
+              [style.width.%]="d.budgetUsedPercent">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] cc-text-muted">
+            <span>
+              <span class="cc-num font-medium cc-text-secondary" dir="ltr">{{ d.budgetUsedPercent | number:'1.1-1' }}%</span>
+              {{ 'aiOps.budget.usedOf' | t }}
+              <span class="cc-num" dir="ltr">\${{ d.dailyBudgetLimitUsd | number:'1.2-2' }}</span>
+            </span>
+            <span class="cc-num" dir="ltr">UTC 00:00 – 23:59</span>
+          </div>
+        </div>
+
         <!-- Audit Logs Table -->
         <div class="cc-card overflow-hidden">
           <div class="px-4 py-3 border-b cc-divider flex items-center justify-between gap-2">

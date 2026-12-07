@@ -1,4 +1,5 @@
 using CommerceCore.Application.Common.Behaviors;
+using CommerceCore.Application.Common.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,12 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 domainEx.Message,
                 null as IDictionary<string, string[]>),
 
+            AiBudgetExceededException budgetEx => (
+                StatusCodes.Status429TooManyRequests,
+                "Daily AI Budget Exceeded",
+                budgetEx.Message,
+                null),
+
             UnauthorizedAccessException unauthorizedEx => (
                 StatusCodes.Status403Forbidden,
                 "Forbidden",
@@ -55,6 +62,13 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         if (errors is not null)
         {
             problemDetails.Extensions["errors"] = errors;
+        }
+
+        if (exception is AiBudgetExceededException budgetExceeded)
+        {
+            problemDetails.Extensions["tenantId"] = budgetExceeded.TenantId;
+            problemDetails.Extensions["todaySpendUsd"] = budgetExceeded.TodaySpendUsd;
+            problemDetails.Extensions["dailyLimitUsd"] = budgetExceeded.DailyLimitUsd;
         }
 
         httpContext.Response.StatusCode = statusCode;
