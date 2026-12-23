@@ -291,7 +291,3 @@ npx @modelcontextprotocol/inspector
 Restart Claude Desktop and try running the **`daily_executive_briefing`** prompt or asking it to audit recent invoice discrepancies and queue a Purchase Order proposal for approval in the Angular UI.
 
 ---
-
-## License
-
-Portfolio & demonstration repository. Add your preferred license file (e.g., MIT) before external redistribution.
