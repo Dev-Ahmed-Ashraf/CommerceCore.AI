@@ -16,9 +16,8 @@
 ## Demo Preview
 
 ### End-to-End Video Walkthrough
-> **Inline Video Embed (GitHub):** `docs/assets/demo-video.mp4` (`20.57 MB`) is kept local and gitignored to keep repository history lightweight. After pushing, open `README.md` in GitHub's web editor and drag-and-drop `docs/assets/demo-video.mp4` onto the line below so GitHub hosts it and renders an inline MP4 player.
 
-<!-- Drop docs/assets/demo-video.mp4 here on GitHub -->
+https://github.com/user-attachments/assets/fce1ee91-cba3-4d61-a2cb-268b18575e37
 
 ### Sample Test Invoice
 Want to test the invoice discrepancy & duplicate-idempotency pipeline yourself? Download the sample supplier invoice PDF: **[`Example_Of_Supplier_Invoice_INV-NILE-2026-9104.pdf`](docs/assets/Example_Of_Supplier_Invoice_INV-NILE-2026-9104.pdf)** (`156.9 KB`).
