@@ -40,6 +40,11 @@ public sealed class GeminiThoughtSignatureHandler(HttpMessageHandler innerHandle
 
         var response = await base.SendAsync(request, cancellationToken);
 
+        if (!response.IsSuccessStatusCode)
+        {
+            return response;
+        }
+
         // CRITICAL: Never buffer or inspect `text/event-stream` (SSE) responses so SignalR streaming stays instant.
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase))
@@ -128,32 +133,43 @@ public sealed class GeminiThoughtSignatureHandler(HttpMessageHandler innerHandle
         MediaTypeHeaderValue? originalContentType,
         CancellationToken cancellationToken)
     {
-        var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var originalContent = response.Content;
+        var responseJson = await originalContent.ReadAsStringAsync(cancellationToken);
 
         try
         {
-            var root = JsonNode.Parse(responseJson);
-            if (root?["choices"] is JsonArray choices)
+            if (JsonNode.Parse(responseJson) is JsonObject rootObj &&
+                rootObj.TryGetPropertyValue("choices", out var choicesNode) &&
+                choicesNode is JsonArray choices)
             {
                 foreach (var choiceNode in choices)
                 {
                     if (choiceNode is not JsonObject choiceObj ||
-                        choiceObj["message"] is not JsonObject messageObj ||
-                        messageObj["tool_calls"] is not JsonArray toolCalls)
+                        !choiceObj.TryGetPropertyValue("message", out var messageNode) ||
+                        messageNode is not JsonObject messageObj ||
+                        !messageObj.TryGetPropertyValue("tool_calls", out var toolCallsNode) ||
+                        toolCallsNode is not JsonArray toolCalls)
                     {
                         continue;
                     }
 
                     foreach (var toolCallNode in toolCalls)
                     {
-                        if (toolCallNode is not JsonObject toolCallObj)
+                        if (toolCallNode is not JsonObject toolCallObj ||
+                            !toolCallObj.TryGetPropertyValue("id", out var idNode) ||
+                            idNode is not JsonValue idValue ||
+                            !idValue.TryGetValue<string>(out var toolCallId) ||
+                            string.IsNullOrEmpty(toolCallId))
                         {
                             continue;
                         }
 
-                        var toolCallId = toolCallObj["id"]?.GetValue<string>();
-                        if (!string.IsNullOrEmpty(toolCallId) &&
-                            toolCallObj.TryGetPropertyValue("extra_content", out var extraContent) &&
+                        if (toolCallObj.TryGetPropertyValue("extra_content", out var extraContent) &&
                             extraContent is not null)
                         {
                             CacheExtraContent(toolCallId, extraContent);
@@ -166,11 +182,26 @@ public sealed class GeminiThoughtSignatureHandler(HttpMessageHandler innerHandle
         {
             // Non-JSON or truncated payload; still restore content below so downstream sees the exact response.
         }
+        finally
+        {
+            // Always replace response.Content so downstream System.ClientModel / OpenAI SDK can read the body cleanly.
+            var encoding = ResolveEncoding(originalContentType?.CharSet);
+            var mediaType = originalContentType?.MediaType ?? "application/json";
+            var restoredContent = new StringContent(responseJson, encoding, mediaType);
 
-        // Replace response.Content so downstream System.ClientModel / OpenAI SDK can read the body cleanly.
-        var encoding = ResolveEncoding(originalContentType?.CharSet);
-        var mediaType = originalContentType?.MediaType ?? "application/json";
-        response.Content = new StringContent(responseJson, encoding, mediaType);
+            foreach (var header in originalContent.Headers)
+            {
+                if (string.Equals(header.Key, "Content-Type", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                restoredContent.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            response.Content = restoredContent;
+        }
     }
 
     private void CacheExtraContent(string toolCallId, JsonNode extraContent)

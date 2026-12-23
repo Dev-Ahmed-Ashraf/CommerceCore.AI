@@ -456,6 +456,11 @@ namespace CommerceCore.Infrastructure.Data.Persistence.Migrations
 
                     b.HasIndex("TenantId", "InvoiceNumber");
 
+                    b.HasIndex("TenantId", "SupplierId", "InvoiceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SupplierInvoices_TenantId_SupplierId_InvoiceNumber")
+                        .HasFilter("[InvoiceNumber] IS NOT NULL AND [InvoiceNumber] <> N'' AND [InvoiceNumber] <> N'UNKNOWN'");
+
                     b.ToTable("SupplierInvoices");
                 });
 

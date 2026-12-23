@@ -1,4 +1,6 @@
-﻿using CommerceCore.Application.DTOs;
+﻿using System.ClientModel;
+using CommerceCore.Application.Common.Behaviors;
+using CommerceCore.Application.DTOs;
 using CommerceCore.Application.Interfaces.AI;
 using CommerceCore.Domain.Enums;
 using Microsoft.Extensions.AI;
@@ -9,6 +11,8 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace CommerceCore.Infrastructure.AI.Extraction
 {
@@ -107,6 +111,13 @@ namespace CommerceCore.Infrastructure.AI.Extraction
             await fileStream.CopyToAsync(memoryStream, cancellationToken);
             var fileBytes = memoryStream.ToArray();
 
+            if (fileBytes.Length == 0)
+            {
+                throw new DomainRuleException(
+                    "Please attach a non-empty PDF, PNG, JPG, or WEBP supplier invoice file.",
+                    400);
+            }
+
             var systemPrompt = """
         You are a strict financial document extraction engine for B2B ERP and E-Commerce accounting.
         Extract supplier invoice data accurately from the attached image/document.
@@ -120,18 +131,23 @@ namespace CommerceCore.Infrastructure.AI.Extraction
         6. If the uploaded image is NOT an invoice or has no line items, return an empty Items list and set DetectedSupplierName to "Not an Invoice".
         """;
 
-            // 2. دمج النص + الصورة في رسالة واحدة باستخدام DataContent
-            var userMessage = new ChatMessage(ChatRole.User,
-            [
-                new TextContent("Extract the supplier invoice header and all line items from this attached document."),
-        new DataContent(fileBytes, mimeType)
-            ]);
+            // 2. تجهيز رسالة المستخدم:
+            // Gemini's OpenAI-compatible endpoint rejects raw `application/pdf` file blocks with HTTP 400.
+            // For PDFs, extract text via PdfPig (or fall back to embedded page images for scanned PDFs).
+            // For raster images (PNG/JPG/WEBP), send binary DataContent directly as before.
+            var userMessage = string.Equals(mimeType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+                ? BuildPdfUserMessage(fileBytes)
+                : new ChatMessage(ChatRole.User,
+                [
+                    new TextContent("Extract the supplier invoice header and all line items from this attached document."),
+                    new DataContent(fileBytes, mimeType)
+                ]);
 
             var messages = new List<ChatMessage>
-    {
-        new(ChatRole.System, systemPrompt),
-        userMessage
-    };
+            {
+                new(ChatRole.System, systemPrompt),
+                userMessage
+            };
 
             var options = new ChatOptions
             {
@@ -139,14 +155,36 @@ namespace CommerceCore.Infrastructure.AI.Extraction
                 AdditionalProperties = new AdditionalPropertiesDictionary
                 {
                     ["TenantId"] = tenantId,
-                    ["FeatureName"] = "SupplierInvoiceVision"
+                    ["FeatureName"] = "SupplierInvoiceVision",
+                    ["BypassCache"] = true
                 }
             };
 
-            var response = await chatClient.GetResponseAsync<AiExtractedInvoiceSchema>(
-                messages,
-                options,
-                cancellationToken: cancellationToken);
+            ChatResponse<AiExtractedInvoiceSchema> response;
+            try
+            {
+                response = await chatClient.GetResponseAsync<AiExtractedInvoiceSchema>(
+                    messages,
+                    options,
+                    cancellationToken: cancellationToken);
+            }
+            catch (ClientResultException ex)
+            {
+                var rawErrorBody = ex.GetRawResponse()?.Content?.ToString();
+                var diagnosticDetail = string.IsNullOrWhiteSpace(rawErrorBody) ? ex.Message : rawErrorBody;
+
+                logger.LogError(
+                    ex,
+                    "[AI Phase 1] Gemini invoice extraction failed with HTTP {Status} for Tenant '{TenantId}' ({FileName}). Provider response: {RawErrorBody}",
+                    ex.Status,
+                    tenantId,
+                    fileName,
+                    diagnosticDetail);
+
+                throw new DomainRuleException(
+                    $"AI invoice extraction failed (HTTP {ex.Status}): {diagnosticDetail}",
+                    statusCode: 502);
+            }
 
             var extracted = response.Result
                 ?? throw new InvalidOperationException("AI returned an empty invoice extraction response.");
@@ -175,6 +213,99 @@ namespace CommerceCore.Infrastructure.AI.Extraction
                 Items: items);
         }
 
+        private static ChatMessage BuildPdfUserMessage(byte[] fileBytes)
+        {
+            const int maxFallbackImages = 5;
+
+            PdfDocument document;
+            try
+            {
+                document = PdfDocument.Open(fileBytes);
+            }
+            catch (Exception ex) when (ex is not DomainRuleException)
+            {
+                throw new DomainRuleException(
+                    "The uploaded file is not a valid readable PDF document. Please upload a valid PDF or an image (PNG/JPG/WEBP).",
+                    400);
+            }
+
+            using (document)
+            {
+                var sb = new StringBuilder();
+                var imageContents = new List<AIContent>();
+
+                foreach (var page in document.GetPages())
+                {
+                    var pageText = ContentOrderTextExtractor.GetText(page);
+                    if (string.IsNullOrWhiteSpace(pageText))
+                    {
+                        pageText = page.Text;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(pageText))
+                    {
+                        if (sb.Length > 0)
+                        {
+                            sb.Append("\n\n");
+                        }
+
+                        sb.Append(pageText);
+                    }
+                }
+
+                var extractedText = sb.ToString();
+                if (!string.IsNullOrWhiteSpace(extractedText))
+                {
+                    return new ChatMessage(ChatRole.User,
+                    [
+                        new TextContent($"Extract the supplier invoice header and all line items from the following PDF invoice text:\n```\n{extractedText}\n```")
+                    ]);
+                }
+
+                // Scanned/image-only PDF fallback: extract embedded images (up to 5) as PNG/JPEG DataContent
+                foreach (var page in document.GetPages())
+                {
+                    foreach (var image in page.GetImages())
+                    {
+                        if (imageContents.Count >= maxFallbackImages)
+                        {
+                            break;
+                        }
+
+                        if (image.TryGetPng(out var pngBytes) && pngBytes is { Length: > 0 })
+                        {
+                            imageContents.Add(new DataContent(pngBytes, "image/png"));
+                        }
+                        else if (image.RawBytes.Length >= 2 &&
+                                 image.RawBytes[0] == 0xFF &&
+                                 image.RawBytes[1] == 0xD8)
+                        {
+                            imageContents.Add(new DataContent(image.RawBytes.ToArray(), "image/jpeg"));
+                        }
+                    }
+
+                    if (imageContents.Count >= maxFallbackImages)
+                    {
+                        break;
+                    }
+                }
+
+                if (imageContents.Count > 0)
+                {
+                    List<AIContent> contents =
+                    [
+                        new TextContent("Extract the supplier invoice header and all line items from these scanned invoice page image(s)."),
+                        .. imageContents
+                    ];
+                    return new ChatMessage(ChatRole.User, contents);
+                }
+            }
+
+            throw new DomainRuleException(
+                "The uploaded PDF contains no extractable text or embedded images. Please upload a digital PDF or a PNG/JPG/WEBP image of the invoice.",
+                400);
+        }
+
         private static string GetMimeType(string fileName)
         {
             var ext = Path.GetExtension(fileName).ToLowerInvariant();
@@ -184,7 +315,7 @@ namespace CommerceCore.Infrastructure.AI.Extraction
                 ".jpg" or ".jpeg" => "image/jpeg",
                 ".webp" => "image/webp",
                 ".pdf" => "application/pdf",
-                _ => throw new InvalidOperationException($"Unsupported file type '{ext}'. Upload PNG, JPG, WEBP, or PDF.")
+                _ => throw new DomainRuleException($"Unsupported file type '{ext}'. Upload PNG, JPG, WEBP, or PDF.", 400)
             };
         }
 

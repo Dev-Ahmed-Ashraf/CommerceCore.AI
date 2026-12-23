@@ -114,6 +114,22 @@ public sealed class SupplierRepository(CommerceDbContext db) : ISupplierReposito
             .FirstOrDefaultAsync(i => i.TenantId == tenantId && i.InvoiceNumber.ToUpper() == normalized, ct);
     }
 
+    public async Task<SupplierInvoice?> GetInvoiceBySupplierAndNumberAsync(
+        Guid tenantId,
+        Guid supplierId,
+        string invoiceNumber,
+        CancellationToken ct = default)
+    {
+        var normalized = invoiceNumber.Trim().ToUpperInvariant();
+        return await db.SupplierInvoices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                i => i.TenantId == tenantId
+                    && i.SupplierId == supplierId
+                    && i.InvoiceNumber == normalized,
+                ct);
+    }
+
     public async Task AddInvoiceAsync(SupplierInvoice invoice, CancellationToken ct = default)
         => await db.SupplierInvoices.AddAsync(invoice, ct);
 }

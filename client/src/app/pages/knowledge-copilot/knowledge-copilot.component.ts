@@ -282,7 +282,7 @@ export class KnowledgeCopilotComponent implements OnDestroy {
   readonly messages = signal<ChatMessage[]>([
     {
       role: 'assistant',
-      text: 'Welcome to the CommerceCore.AI Policy & Contract Copilot. Ask any question to test tenant-scoped retrieval and citation badge rendering (Phase 2 stub active).',
+      text: 'Welcome to the CommerceCore.AI Policy & Contract Copilot. Ask any question to query tenant-scoped documents indexed in Qdrant with verified citations.',
     },
   ]);
 
@@ -291,6 +291,7 @@ export class KnowledgeCopilotComponent implements OnDestroy {
       const rev = this.session.contextRevision();
       if (rev > 0) {
         this.chatBranchId = '';
+        void this.resetHubConnection();
         void this.loadDocuments();
       }
     });
@@ -333,6 +334,17 @@ export class KnowledgeCopilotComponent implements OnDestroy {
 
   private hubConnection: signalR.HubConnection | null = null;
   private readonly hubUrl = `${environment.apiBaseUrl}/hubs/copilot`;
+
+  private async resetHubConnection(): Promise<void> {
+    if (!this.hubConnection) return;
+    const conn = this.hubConnection;
+    this.hubConnection = null;
+    try {
+      await conn.stop();
+    } catch {
+      // Ignore disconnect errors during tenant/role context switch
+    }
+  }
 
   private async ensureHubConnected(): Promise<signalR.HubConnection> {
     if (!this.hubConnection) {
@@ -408,7 +420,7 @@ export class KnowledgeCopilotComponent implements OnDestroy {
 
     try {
       const hub = await this.ensureHubConnected();
-      await hub.invoke('StreamCopilotQuery', q, tenantId, this.chatBranchId || null);
+      await hub.invoke('StreamCopilotQuery', q, this.chatBranchId || null);
     } catch (err) {
       console.error('SignalR Copilot error:', err);
       this.messages.update((list) => {

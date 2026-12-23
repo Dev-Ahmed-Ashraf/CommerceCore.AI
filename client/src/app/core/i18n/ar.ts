@@ -127,6 +127,9 @@ export const AR_TRANSLATIONS: Record<TranslationKey, string> = {
   'intake.inspectOrderJson': 'عرض بيانات الطلب المهيكلة (JSON)',
   'intake.emptyTitle': 'لا يوجد تقرير مطابقة معروض حالياً',
   'intake.emptyBody': 'ارفع فاتورة مورد أو أرسل رسالة طلب واتساب من اللوحة الجانبية لعرض البنود المستخرجة وفروقات أسعار التعاقد والمخزون الفعلي.',
+  'intake.duplicateTitle': 'تم اكتشاف فاتورة مورد مكررة',
+  'intake.duplicateExistingId': 'معرّف الفاتورة المسجلة مسبقاً:',
+  'intake.analyzeErrorFallback': 'تعذّر تحليل فاتورة المورد.',
 
   // 3. Knowledge & Copilot
   'knowledge.title': 'قاعدة المعرفة والمساعد المعرفي للسياسات',

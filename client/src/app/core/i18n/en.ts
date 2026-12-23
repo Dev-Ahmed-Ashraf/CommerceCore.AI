@@ -125,6 +125,9 @@ export const EN_TRANSLATIONS = {
   'intake.inspectOrderJson': 'Inspect Parsed Order JSON',
   'intake.emptyTitle': 'No Active Reconciliation Report',
   'intake.emptyBody': 'Upload a supplier invoice or submit a WhatsApp order message to inspect extracted items, price variances, and live stock availability.',
+  'intake.duplicateTitle': 'Duplicate Supplier Invoice Detected',
+  'intake.duplicateExistingId': 'Existing Invoice ID:',
+  'intake.analyzeErrorFallback': 'Failed to analyze supplier invoice.',
 
   // 3. Knowledge & Copilot
   'knowledge.title': 'Knowledge Base & Policy Copilot',

@@ -141,7 +141,7 @@ public sealed class ErpReadTools(
 
     [Description("Queries active B2B supplier price agreements for the active tenant, filtered by SKU, product name, or supplier name, or returns all active agreements when an empty string is passed.")]
     public async Task<object> GetSupplierPriceAgreementsAsync(
-        [Description("Product SKU or supplier name to filter by, or empty string \"\" to return all active agreements.")]
+        [Description("Product SKU or product name or supplier name to filter by, or empty string \"\" to return all active agreements.")]
         string skuOrSupplierName)
     {
         var filterTerm = (skuOrSupplierName ?? string.Empty).Trim();

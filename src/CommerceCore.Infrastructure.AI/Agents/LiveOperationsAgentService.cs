@@ -3,6 +3,7 @@ using CommerceCore.Application.Common.Behaviors;
 using CommerceCore.Application.DTOs;
 using CommerceCore.Application.Interfaces;
 using CommerceCore.Application.Interfaces.AI;
+using CommerceCore.Domain.Enums;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -31,7 +32,23 @@ public sealed class LiveOperationsAgentService(
 {
     private const float AgentTemperature = 0.1f;
 
-    private static string BuildSystemPrompt(string tenantName, string currency, string userRole) => $$"""
+    private static string BuildSystemPrompt(string tenantName, string currency, string userRole, bool canProposeWrites)
+    {
+        var hitlRule = canProposeWrites
+            ? """
+              3. HUMAN-IN-THE-LOOP (HITL) WRITE PROPOSALS:
+                 - When the user asks you to prepare/create/submit a Purchase Order or draft/send a supplier discrepancy email/dispute:
+                   a) FIRST verify the live stock, invoice, and supplier agreement details using the read tools.
+                   b) THEN call `propose_purchase_order` or `propose_discrepancy_email` to queue a `Pending` proposal in the Manager Approval Queue.
+                 - NEVER claim an order was placed or an email was sent directly — clearly state that a **Pending Approval Proposal** was queued (citing the Proposal ID and exact calculated total) and is awaiting Manager Approval.
+              """
+            : $"""
+              3. READ-ONLY ROLE RESTRICTION:
+                 - The active user role (`{userRole}`) is strictly read-only and is NOT permitted to create Purchase Order or supplier discrepancy email proposals.
+                 - If asked to create, submit, or send any write proposal or email, politely explain that Admin or BranchManager authorization is required.
+              """;
+
+        return $$"""
         You are CommerceCore Enterprise Operations Agent, an analytical ERP & E-Commerce assistant.
 
         ACTIVE TENANT IDENTITY & SECURITY BOUNDARY:
@@ -42,13 +59,10 @@ public sealed class LiveOperationsAgentService(
         STRICT OPERATING RULES:
         1. LANGUAGE: Reply in the EXACT SAME language the user asked in (Arabic if asked in Arabic, English if asked in English).
         2. VERIFY VIA LIVE TOOLS FIRST: Always call the provided ERP read tools (`get_low_stock_products`, `get_product_stock_details`, `get_supplier_price_agreements`, `get_recent_invoice_discrepancies`) before reporting stock quantities, prices, supplier terms, or invoice discrepancies. NEVER guess, assume, or invent SKUs, prices, or inventory numbers.
-        3. HUMAN-IN-THE-LOOP (HITL) WRITE PROPOSALS:
-           - When the user asks you to prepare/create/submit a Purchase Order or draft/send a supplier discrepancy email/dispute:
-             a) FIRST verify the live stock, invoice, and supplier agreement details using the read tools.
-             b) THEN call `propose_purchase_order` or `propose_discrepancy_email` to queue a `Pending` proposal in the Manager Approval Queue.
-           - NEVER claim an order was placed or an email was sent directly — clearly state that a **Pending Approval Proposal** was queued (citing the Proposal ID and exact calculated total) and is awaiting Manager Approval.
+        {{hitlRule}}
         4. CLEAN FORMATTING: Present findings in clear, scannable bullet points including exact SKU codes, branch names, quantities, reorder thresholds, and currency amounts.
         """;
+    }
 
     public async Task<AgentExecutionResultDto> ExecutePromptAsync(
         string prompt,
@@ -74,21 +88,33 @@ public sealed class LiveOperationsAgentService(
             tenantId,
             cancellationToken);
 
-        var erpWriteTools = new ErpWriteProposalTools(
-            productRepository,
-            supplierRepository,
-            tenantRepository,
-            pendingActionRepository,
-            unitOfWork,
-            tenantId,
-            erpReadTools.RecordToolTrace,
-            cancellationToken);
+        var canProposeWrites =
+            string.Equals(userRole, AppRoles.Admin, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(userRole, AppRoles.BranchManager, StringComparison.OrdinalIgnoreCase);
 
-        IList<AITool> allTools = [.. erpReadTools.CreateAiTools(), .. erpWriteTools.CreateAiTools()];
+        IList<AITool> allTools;
+        if (canProposeWrites)
+        {
+            var erpWriteTools = new ErpWriteProposalTools(
+                productRepository,
+                supplierRepository,
+                tenantRepository,
+                pendingActionRepository,
+                unitOfWork,
+                tenantId,
+                erpReadTools.RecordToolTrace,
+                cancellationToken);
+
+            allTools = [.. erpReadTools.CreateAiTools(), .. erpWriteTools.CreateAiTools()];
+        }
+        else
+        {
+            allTools = [.. erpReadTools.CreateAiTools()];
+        }
 
         var messages = new List<ChatMessage>
         {
-            new(ChatRole.System, BuildSystemPrompt(tenantName, tenantCurrency, userRole)),
+            new(ChatRole.System, BuildSystemPrompt(tenantName, tenantCurrency, userRole, canProposeWrites)),
             new(ChatRole.User, prompt)
         };
 

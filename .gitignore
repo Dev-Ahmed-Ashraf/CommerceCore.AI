@@ -29,8 +29,18 @@ node_modules/
 uploads/
 src/CommerceCore.API/uploads/
 
-# Secrets (keep .env.example committed; .env used locally for dev)
+# Secrets (keep .env.example & appsettings.Example.json committed; local configs stay untracked)
+.env
+.env.*
+!.env.example
+secrets.json
+src/CommerceCore.API/appsettings.Development.json
+appsettings.Local.json
+appsettings.*.local.json
 *.pfx
 
 # Local migration backups (SQL .bak & Qdrant .tar.gz)
 migration-bundle/
+
+# Large local demo media (host via GitHub drag-and-drop video embed instead of committing to Git)
+docs/assets/demo-video.mp4

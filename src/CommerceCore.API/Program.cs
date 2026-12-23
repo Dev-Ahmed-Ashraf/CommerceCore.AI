@@ -1,4 +1,5 @@
 using CommerceCore.API.Hubs;
+using CommerceCore.API.MCP;
 using CommerceCore.API.Middleware;
 using CommerceCore.API.Services;
 using CommerceCore.Application;
@@ -29,10 +30,27 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+// 4. MCP Server & Tools that requires Tenant Resolution
+builder.Services.AddScoped<McpTenantResolver>();
+
+// 5. MCP Server & Tools that requires Tenant Resolution
+builder.Services
+    .AddMcpServer()
+    .WithHttpTransport()
+    .WithToolsFromAssembly()
+    .WithResourcesFromAssembly()
+    .WithPromptsFromAssembly();
+
 // 4. JWT Authentication & Role-Based Authorization
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var secretKey = jwtSection["SecretKey"]
-    ?? throw new InvalidOperationException("Jwt:SecretKey must be configured.");
+var secretKey = jwtSection["SecretKey"];
+if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SecretKey must be configured (>= 32 chars) via dotnet user-secrets or environment variables (Jwt__SecretKey).");
+}
+
+
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -157,31 +175,35 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<CopilotHub>("/hubs/copilot");
+app.MapMcp("/mcp").RequireAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy", service = "CommerceCore.AI.API", utc = DateTime.UtcNow }));
 
-app.MapGet("/api/ai/ping", async (IChatClient chatClient, string? prompt) =>
+if (app.Environment.IsDevelopment())
 {
-    var messages = new List<ChatMessage>
+    app.MapGet("/api/ai/ping", async (IChatClient chatClient, string? prompt) =>
     {
-        new(ChatRole.System, "أنت مساعد عمليات لنظام تجارة إلكترونية. رد بشكل مفهوم ومختصر."),
-        new(ChatRole.User, prompt ?? "إيه فايدة دمج الـ AI في أنظمة المخازن؟")
-    };
-     
-    var options = new ChatOptions
-    {
-        Temperature = 0.8f,
-        //MaxOutputTokens = 150
-    };
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.System, "أنت مساعد عمليات لنظام تجارة إلكترونية. رد بشكل مفهوم ومختصر."),
+            new(ChatRole.User, prompt ?? "إيه فايدة دمج الـ AI في أنظمة المخازن؟")
+        };
 
-    var response = await chatClient.GetResponseAsync(messages, options);
+        var options = new ChatOptions
+        {
+            Temperature = 0.8f,
+            //MaxOutputTokens = 150
+        };
 
-    return Results.Ok(new
-    {
-        Reply = response.Text,
-        Model = response.ModelId,
-        FinishReason = response.FinishReason?.Value,
-        InputTokens = response.Usage?.InputTokenCount,
-        OutputTokens = response.Usage?.OutputTokenCount
+        var response = await chatClient.GetResponseAsync(messages, options);
+
+        return Results.Ok(new
+        {
+            Reply = response.Text,
+            Model = response.ModelId,
+            FinishReason = response.FinishReason?.Value,
+            InputTokens = response.Usage?.InputTokenCount,
+            OutputTokens = response.Usage?.OutputTokenCount
+        });
     });
-});
+}
 app.Run();

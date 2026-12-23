@@ -118,6 +118,10 @@ public class CommerceDbContext(DbContextOptions<CommerceDbContext> options) : Db
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(40);
             e.Property(x => x.TotalDiscrepancyAmount).HasColumnType("decimal(18,2)");
             e.HasIndex(x => new { x.TenantId, x.InvoiceNumber });
+            e.HasIndex(x => new { x.TenantId, x.SupplierId, x.InvoiceNumber })
+                .IsUnique()
+                .HasDatabaseName("IX_SupplierInvoices_TenantId_SupplierId_InvoiceNumber")
+                .HasFilter("[InvoiceNumber] IS NOT NULL AND [InvoiceNumber] <> N'' AND [InvoiceNumber] <> N'UNKNOWN'");
             e.HasOne(x => x.Supplier)
                 .WithMany(s => s.Invoices)
                 .HasForeignKey(x => x.SupplierId)

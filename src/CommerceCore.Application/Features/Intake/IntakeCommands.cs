@@ -1,4 +1,5 @@
 using CommerceCore.Application.Common.Behaviors;
+using CommerceCore.Application.Common.Exceptions;
 using CommerceCore.Application.DTOs;
 using CommerceCore.Application.Interfaces;
 using CommerceCore.Application.Interfaces.AI;
@@ -65,6 +66,31 @@ public sealed class AnalyzeSupplierInvoiceCommandHandler(
             throw new DomainRuleException("Selected supplier does not belong to the active tenant.", 400);
         }
 
+        var normalizedInvoiceNumber = string.IsNullOrWhiteSpace(extracted.InvoiceNumber)
+            ? "UNKNOWN"
+            : extracted.InvoiceNumber.Trim().ToUpperInvariant();
+
+        var isValidInvoiceNumber = !string.IsNullOrWhiteSpace(normalizedInvoiceNumber)
+            && !string.Equals(normalizedInvoiceNumber, "UNKNOWN", StringComparison.OrdinalIgnoreCase);
+
+        if (isValidInvoiceNumber)
+        {
+            var existingInvoice = await supplierRepository.GetInvoiceBySupplierAndNumberAsync(
+                request.TenantId,
+                selectedSupplier.Id,
+                normalizedInvoiceNumber,
+                ct);
+
+            if (existingInvoice is not null)
+            {
+                throw new DuplicateSupplierInvoiceException(
+                    existingInvoice.Id,
+                    request.TenantId,
+                    selectedSupplier.Id,
+                    normalizedInvoiceNumber);
+            }
+        }
+
         var agreements = await supplierRepository.GetPriceAgreementsAsync(request.TenantId, selectedSupplier.Id, ct);
         var products = await productRepository.GetByTenantWithStocksAsync(request.TenantId, null, ct);
 
@@ -82,7 +108,7 @@ public sealed class AnalyzeSupplierInvoiceCommandHandler(
         {
             TenantId = request.TenantId,
             SupplierId = selectedSupplier.Id,
-            InvoiceNumber = extracted.InvoiceNumber,
+            InvoiceNumber = normalizedInvoiceNumber,
             RawFilePath = $"uploads/invoices/{request.TenantId}/{Path.GetFileName(request.FileName)}",
             Status = invoiceStatus,
             TotalDiscrepancyAmount = totalDiscrepancy,

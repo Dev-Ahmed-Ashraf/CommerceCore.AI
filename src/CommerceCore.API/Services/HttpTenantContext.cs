@@ -5,7 +5,9 @@ using CommerceCore.Infrastructure.Data.Seed;
 
 namespace CommerceCore.API.Services;
 
-public sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : ITenantContext
+public sealed class HttpTenantContext(
+    IHttpContextAccessor httpContextAccessor,
+    IHostEnvironment hostEnvironment) : ITenantContext
 {
     public const string TenantHeaderName = "X-Tenant-Id";
 
@@ -14,22 +16,32 @@ public sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) 
         get
         {
             var context = httpContextAccessor.HttpContext;
-            if (context is not null)
+            if (context?.User?.Identity?.IsAuthenticated == true)
             {
-                if (context.Request.Headers.TryGetValue(TenantHeaderName, out var headerValues) &&
-                    Guid.TryParse(headerValues.FirstOrDefault(), out var headerTenantId))
+                var claimTenant = context.User.FindFirstValue("tenant_id");
+                if (Guid.TryParse(claimTenant, out var claimTenantId) && claimTenantId != Guid.Empty)
+                {
+                    return claimTenantId;
+                }
+
+                throw new UnauthorizedAccessException(
+                    "Authenticated token is missing a valid 'tenant_id' claim.");
+            }
+
+            if (hostEnvironment.IsDevelopment())
+            {
+                if (context is not null &&
+                    context.Request.Headers.TryGetValue(TenantHeaderName, out var headerValues) &&
+                    Guid.TryParse(headerValues.FirstOrDefault(), out var headerTenantId) &&
+                    headerTenantId != Guid.Empty)
                 {
                     return headerTenantId;
                 }
 
-                var claimTenant = context.User.FindFirstValue("tenant_id");
-                if (Guid.TryParse(claimTenant, out var claimTenantId))
-                {
-                    return claimTenantId;
-                }
+                return CommerceDbSeeder.DeltaTenantId;
             }
 
-            return CommerceDbSeeder.DeltaTenantId;
+            throw new UnauthorizedAccessException("Tenant context requires an authenticated request.");
         }
     }
 
@@ -49,7 +61,7 @@ public sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) 
         get
         {
             var user = httpContextAccessor.HttpContext?.User;
-            return user?.FindFirstValue(ClaimTypes.Role) ?? AppRoles.Admin;
+            return user?.FindFirstValue(ClaimTypes.Role) ?? AppRoles.Cashier;
         }
     }
 }

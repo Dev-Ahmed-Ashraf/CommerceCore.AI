@@ -145,11 +145,16 @@ namespace CommerceCore.Infrastructure.AI.Middleware
         {
             var httpContext = httpContextAccessor.HttpContext;
 
-            // 1. TenantId: من AdditionalProperties أولاً، أو من Header X-Tenant-Id
+            // 1. TenantId: من AdditionalProperties أولاً، ثم JWT claim "tenant_id"، وأخيراً Header X-Tenant-Id كـ fallback
             Guid tenantId = Guid.Empty;
             if (options?.AdditionalProperties?.TryGetValue("TenantId", out var tObj) == true && tObj is Guid g)
             {
                 tenantId = g;
+            }
+            else if (httpContext?.User?.FindFirst("tenant_id")?.Value is string claimVal &&
+                     Guid.TryParse(claimVal, out var claimTenantId))
+            {
+                tenantId = claimTenantId;
             }
             else if (httpContext?.Request.Headers.TryGetValue("X-Tenant-Id", out var headerVal) == true)
             {

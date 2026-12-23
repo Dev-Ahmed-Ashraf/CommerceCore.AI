@@ -29,6 +29,7 @@ public interface ISupplierRepository
     Task<IReadOnlyList<SupplierPriceAgreement>> GetPriceAgreementsAsync(Guid tenantId, Guid? supplierId = null, CancellationToken ct = default);
     Task<IReadOnlyList<SupplierInvoice>> GetInvoicesAsync(Guid tenantId, CancellationToken ct = default);
     Task<SupplierInvoice?> GetInvoiceByNumberAsync(Guid tenantId, string invoiceNumber, CancellationToken ct = default);
+    Task<SupplierInvoice?> GetInvoiceBySupplierAndNumberAsync(Guid tenantId, Guid supplierId, string invoiceNumber, CancellationToken ct = default);
     Task AddInvoiceAsync(SupplierInvoice invoice, CancellationToken ct = default);
 }
 

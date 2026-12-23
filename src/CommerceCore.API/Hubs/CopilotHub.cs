@@ -16,8 +16,14 @@ public sealed class CopilotHub(
     IKnowledgeSearchService knowledgeSearchService,
     ILogger<CopilotHub> logger) : Hub
 {
-    public async Task StreamCopilotQuery(string query, Guid tenantId, Guid? branchId)
+    public async Task StreamCopilotQuery(string query, Guid? branchId)
     {
+        var claimTenant = Context.User?.FindFirst("tenant_id")?.Value;
+        if (!Guid.TryParse(claimTenant, out var tenantId) || tenantId == Guid.Empty)
+        {
+            throw new HubException("Authenticated token is missing a valid 'tenant_id' claim.");
+        }
+
         var ct = Context.ConnectionAborted;
 
         logger.LogInformation(

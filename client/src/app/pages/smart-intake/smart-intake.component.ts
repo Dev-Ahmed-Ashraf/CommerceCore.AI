@@ -43,6 +43,22 @@ import {
         </div>
       }
 
+      @if (duplicateInvoiceNotice(); as dup) {
+        <div class="cc-card px-4 py-3 border border-amber-500/40 bg-amber-500/10 space-y-1.5 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-[11px] font-medium cc-badge-warning">409</span>
+            <span class="font-semibold cc-text-primary">{{ 'intake.duplicateTitle' | t }}</span>
+          </div>
+          <p class="cc-text-secondary leading-relaxed">{{ dup.message }}</p>
+          @if (dup.existingInvoiceId) {
+            <p class="cc-text-muted">
+              {{ 'intake.duplicateExistingId' | t }}
+              <span class="cc-num cc-text-primary font-medium" dir="ltr">{{ dup.existingInvoiceId }}</span>
+            </p>
+          }
+        </div>
+      }
+
       <!-- 2-Column Split Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- START PANEL: RAW INPUT SOURCES -->
@@ -309,6 +325,11 @@ export class SmartIntakeComponent {
   readonly processingInvoice = signal<boolean>(false);
   readonly processingOrder = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly duplicateInvoiceNotice = signal<{
+    message: string;
+    existingInvoiceId?: string;
+    invoiceNumber?: string;
+  } | null>(null);
 
   selectedSupplierId = '';
   selectedFile: File | null = null;
@@ -321,6 +342,8 @@ export class SmartIntakeComponent {
       if (rev > 0) {
         this.invoiceResult.set(null);
         this.orderResult.set(null);
+        this.errorMessage.set(null);
+        this.duplicateInvoiceNotice.set(null);
         this.selectedSupplierId = '';
         void this.loadSuppliers();
       }
@@ -350,13 +373,24 @@ export class SmartIntakeComponent {
   async submitInvoice(): Promise<void> {
     this.processingInvoice.set(true);
     this.errorMessage.set(null);
+    this.duplicateInvoiceNotice.set(null);
     try {
       const res = await firstValueFrom(
         this.api.analyzeInvoice(this.selectedFile, this.selectedSupplierId || undefined)
       );
       this.invoiceResult.set(res);
     } catch (err: any) {
-      this.errorMessage.set(err?.error?.detail ?? 'Failed to analyze supplier invoice.');
+      if (err?.status === 409) {
+        this.duplicateInvoiceNotice.set({
+          message: err?.error?.detail ?? err?.error?.title ?? 'Duplicate supplier invoice detected.',
+          existingInvoiceId: err?.error?.existingInvoiceId,
+          invoiceNumber: err?.error?.invoiceNumber
+        });
+      } else {
+        this.errorMessage.set(
+          err?.error?.detail ?? err?.error?.title ?? err?.message ?? 'Failed to analyze supplier invoice.'
+        );
+      }
     } finally {
       this.processingInvoice.set(false);
     }
@@ -365,6 +399,7 @@ export class SmartIntakeComponent {
   async submitWhatsAppOrder(): Promise<void> {
     this.processingOrder.set(true);
     this.errorMessage.set(null);
+    this.duplicateInvoiceNotice.set(null);
     try {
       const res = await firstValueFrom(this.api.parseWhatsAppOrder(this.whatsAppMessage));
       this.orderResult.set(res);

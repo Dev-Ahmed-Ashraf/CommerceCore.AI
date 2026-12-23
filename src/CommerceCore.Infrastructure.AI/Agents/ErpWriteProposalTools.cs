@@ -194,6 +194,11 @@ public sealed class ErpWriteProposalTools(
         var supplierName = agreement.Supplier?.Name ?? "Supplier";
         var supplierEmail = agreement.Supplier?.Email ?? string.Empty;
 
+        if (totalOvercharge <= 0)
+        {
+            return new { Success = false, Error = $"No overcharge detected: billed price ({billedDecimal:N2}) does not exceed agreed price ({agreement.AgreedUnitPrice:N2})." };
+        }
+
         var payloadJson = JsonSerializer.Serialize(new
         {
             supplier = supplierName,

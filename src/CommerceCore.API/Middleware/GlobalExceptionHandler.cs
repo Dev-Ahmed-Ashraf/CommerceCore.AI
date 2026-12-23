@@ -3,6 +3,7 @@ using CommerceCore.Application.Common.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace CommerceCore.API.Middleware;
 
@@ -38,6 +39,20 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 budgetEx.Message,
                 null),
 
+            DuplicateSupplierInvoiceException duplicateEx => (
+                StatusCodes.Status409Conflict,
+                "Duplicate Supplier Invoice",
+                duplicateEx.Message,
+                null),
+
+            DbUpdateException dbEx when dbEx.InnerException?.Message.Contains(
+                "IX_SupplierInvoices_TenantId_SupplierId_InvoiceNumber",
+                StringComparison.OrdinalIgnoreCase) == true => (
+                StatusCodes.Status409Conflict,
+                "Duplicate Supplier Invoice",
+                "This supplier invoice has already been ingested for this supplier.",
+                null),
+
             UnauthorizedAccessException unauthorizedEx => (
                 StatusCodes.Status403Forbidden,
                 "Forbidden",
@@ -69,6 +84,13 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             problemDetails.Extensions["tenantId"] = budgetExceeded.TenantId;
             problemDetails.Extensions["todaySpendUsd"] = budgetExceeded.TodaySpendUsd;
             problemDetails.Extensions["dailyLimitUsd"] = budgetExceeded.DailyLimitUsd;
+        }
+
+        if (exception is DuplicateSupplierInvoiceException duplicateInvoice)
+        {
+            problemDetails.Extensions["existingInvoiceId"] = duplicateInvoice.ExistingInvoiceId;
+            problemDetails.Extensions["invoiceNumber"] = duplicateInvoice.InvoiceNumber;
+            problemDetails.Extensions["supplierId"] = duplicateInvoice.SupplierId;
         }
 
         httpContext.Response.StatusCode = statusCode;
